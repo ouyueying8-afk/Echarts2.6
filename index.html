@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关键词共现网络分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background-color: #fff9fb;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #container {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #main {
+            flex: 1;
+            width: 100%;
+            height: calc(100% - 60px);
+        }
+        
+        .reset-btn {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            z-index: 100;
+            background-color: #ff3366;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(255, 51, 102, 0.3);
+            transition: all 0.3s;
+        }
+        
+        .reset-btn:hover {
+            background-color: #ff1493;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 20, 147, 0.4);
+        }
+        
+        @media (max-width: 768px) {
+            .reset-btn {
+                top: 120px;
+                right: 10px;
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="main"></div>
+    </div>
+    <button class="reset-btn" onclick="resetChart()">重置视图</button>
+
+    <script>
+        // 完整的关键词共现网络数据
+        var allCooccurrenceData = [
+            {source: '结婚', target: '生活', value: 45},
+            {source: '结婚', target: '选择', value: 34},
+            {source: '结婚', target: '幸福', value: 29},
+            {source: '结婚', target: '婚姻', value: 27},
+            {source: '结婚', target: '需要', value: 20},
+            {source: '结婚', target: '女性', value: 18},
+            {source: '结婚', target: '人生', value: 18},
+            {source: '结婚', target: '房子', value: 16},
+            {source: '生活', target: '选择', value: 14},
+            {source: '选择', target: '需要', value: 14},
+            {source: '结婚', target: '单身', value: 12},
+            {source: '选择', target: '幸福', value: 11},
+            {source: '选择', target: '婚姻', value: 10},
+            {source: '选择', target: '人生', value: 9},
+            {source: '生活', target: '人生', value: 9},
+            {source: '结婚', target: '社会', value: 9},
+            {source: '结婚', target: '离婚', value: 9},
+            {source: '生活', target: '婚姻', value: 9},
+            {source: '生活', target: '单身', value: 8},
+            {source: '婚姻', target: '社会', value: 8},
+            {source: '婚姻', target: '人生', value: 8},
+            {source: '生活', target: '孤独', value: 8},
+            {source: '结婚', target: '孤独', value: 8},
+            {source: '生活', target: '经济', value: 7},
+            {source: '结婚', target: '不婚', value: 7},
+            {source: '婚姻', target: '女性', value: 7},
+            {source: '生活', target: '需要', value: 7},
+            {source: '结婚', target: '资本', value: 6},
+            {source: '婚姻', target: '孤独', value: 6},
+            {source: '生活', target: '房子', value: 6},
+            {source: '人生', target: '幸福', value: 6},
+            {source: '婚姻', target: '离婚', value: 5},
+            {source: '结婚', target: '父母', value: 5},
+            {source: '选择', target: '社会', value: 5},
+            {source: '选择', target: '女性', value: 5},
+            {source: '单身', target: '经济', value: 5},
+            {source: '结婚', target: '快乐', value: 5},
+            {source: '结婚', target: '压力', value: 4},
+            {source: '女性', target: '社会', value: 4},
+            {source: '生活', target: '不婚', value: 4},
+            {source: '婚姻', target: '父母', value: 4},
+            {source: '婚姻', target: '资本', value: 4},
+            {source: '婚姻', target: '单身', value: 4},
+            {source: '女性', target: '房子', value: 3},
+            {source: '单身', target: '女性', value: 3},
+            {source: '生活', target: '幸福', value: 3},
+            {source: '生活', target: '快乐', value: 3},
+            {source: '人生', target: '离婚', value: 3},
+            {source: '婚姻', target: '不婚', value: 3},
+            {source: '婚姻', target: '压力', value: 3},
+            {source: '人生', target: '快乐', value: 3},
+            {source: '选择', target: '资本', value: 3},
+            {source: '社会', target: '不婚', value: 3},
+            {source: '孤独', target: '父母', value: 3},
+            {source: '婚姻', target: '幸福', value: 3},
+            {source: '结婚', target: '经济', value: 3},
+            {source: '女性', target: '快乐', value: 2},
+            {source: '孤独', target: '快乐', value: 2},
+            {source: '孤独', target: '离婚', value: 2},
+            {source: '房子', target: '不婚', value: 2},
+            {source: '社会', target: '离婚', value: 2},
+            {source: '选择', target: '离婚', value: 2},
+            {source: '选择', target: '不婚', value: 2},
+            {source: '人生', target: '经济', value: 2},
+            {source: '选择', target: '压力', value: 2},
+            {source: '选择', target: '快乐', value: 2},
+            {source: '人生', target: '孤独', value: 2},
+            {source: '生活', target: '想要', value: 2},
+            {source: '选择', target: '单身', value: 2},
+            {source: '生活', target: '资本', value: 2},
+            {source: '生活', target: '社会', value: 2},
+            {source: '幸福', target: '需要', value: 2},
+            {source: '幸福', target: '孤独', value: 2},
+            {source: '经济', target: '房子', value: 2},
+            {source: '幸福', target: '快乐', value: 2},
+            {source: '单身', target: '父母', value: 2},
+            {source: '单身', target: '社会', value: 2},
+            {source: '单身', target: '孤独', value: 2},
+            {source: '人生', target: '父母', value: 2},
+            {source: '女性', target: '不婚', value: 2},
+            {source: '不婚', target: '快乐', value: 2},
+            {source: '父母', target: '离婚', value: 2},
+            {source: '需要', target: '房子', value: 2},
+            {source: '经济', target: '社会', value: 2},
+            {source: '结婚', target: '想要', value: 2},
+            {source: '生活', target: '压力', value: 2},
+            {source: '生活', target: '父母', value: 2},
+            {source: '不婚', target: '父母', value: 1},
+            {source: '人生', target: '单身', value: 1},
+            {source: '生活', target: '离婚', value: 1},
+            {source: '选择', target: '想要', value: 1},
+            {source: '选择', target: '孤独', value: 1},
+            {source: '婚姻', target: '经济', value: 1},
+            {source: '选择', target: '父母', value: 1},
+            {source: '婚姻', target: '快乐', value: 1},
+            {source: '人生', target: '需要', value: 1},
+            {source: '幸福', target: '父母', value: 1},
+            {source: '幸福', target: '女性', value: 1},
+            {source: '幸福', target: '社会', value: 1},
+            {source: '单身', target: '幸福', value: 1},
+            {source: '单身', target: '不婚', value: 1},
+            {source: '单身', target: '离婚', value: 1},
+            {source: '单身', target: '想要', value: 1},
+            {source: '需要', target: '父母', value: 1},
+            {source: '需要', target: '不婚', value: 1},
+            {source: '经济', target: '父母', value: 1},
+            {source: '不婚', target: '资本', value: 1},
+            {source: '不婚', target: '离婚', value: 1},
+            {source: '父母', target: '压力', value: 1},
+            {source: '压力', target: '资本', value: 1},
+            {source: '快乐', target: '想要', value: 1},
+            {source: '结婚', target: '婚姻', value: 38},
+            {source: '婚姻', target: '恐惧', value: 30},
+            {source: '结婚', target: '孩子', value: 29},
+            {source: '不婚', target: '不育', value: 29},
+            {source: '婚姻', target: '不幸', value: 21},
+            {source: '结婚', target: '家庭', value: 20},
+            {source: '婚姻', target: '不婚', value: 20},
+            {source: '婚姻', target: '家庭', value: 19},
+            {source: '结婚', target: '不婚', value: 18},
+            {source: '结婚', target: '观念', value: 18},
+            {source: '结婚', target: '恐惧', value: 17},
+            {source: '结婚', target: '离婚', value: 16},
+            {source: '婚姻', target: '生活', value: 15},
+            {source: '结婚', target: '选择', value: 15},
+            {source: '婚姻', target: '孩子', value: 15},
+            {source: '婚姻', target: '人生', value: 14},
+            {source: '结婚', target: '不幸', value: 13},
+            {source: '结婚', target: '生活', value: 13},
+            {source: '社会', target: '观念', value: 12},
+            {source: '结婚', target: '个人', value: 12},
+            {source: '不婚', target: '选择', value: 12},
+            {source: '结婚', target: '社会', value: 11},
+            {source: '婚姻', target: '生育', value: 11},
+            {source: '家庭', target: '恐惧', value: 11},
+            {source: '恐惧', target: '人生', value: 11},
+            {source: '结婚', target: '父母', value: 10},
+            {source: '家庭', target: '生活', value: 10},
+            {source: '选择', target: '不育', value: 9},
+            {source: '选择', target: '人生', value: 9},
+            {source: '不婚', target: '人生', value: 9},
+            {source: '孩子', target: '父母', value: 9},
+            {source: '家庭', target: '父母', value: 9},
+            {source: '观念', target: '离婚', value: 9},
+            {source: '恐惧', target: '生育', value: 8},
+            {source: '家庭', target: '不幸', value: 8},
+            {source: '婚姻', target: '不育', value: 8},
+            {source: '生活', target: '恐惧', value: 8},
+            {source: '婚姻', target: '选择', value: 8},
+            {source: '婚姻', target: '风险', value: 8},
+            {source: '不婚', target: '孩子', value: 8},
+            {source: '不婚', target: '家庭', value: 8},
+            {source: '孩子', target: '不育', value: 8},
+            {source: '结婚', target: '人生', value: 7},
+            {source: '个人', target: '观念', value: 7},
+            {source: '生活', target: '不幸', value: 7},
+            {source: '生活', target: '单身', value: 7},
+            {source: '生活', target: '风险', value: 7},
+            {source: '不婚', target: '恐惧', value: 7},
+            {source: '家庭', target: '不育', value: 7},
+            {source: '不婚', target: '生活', value: 7},
+            {source: '孩子', target: '社会', value: 6},
+            {source: '选择', target: '个人', value: 6},
+            {source: '孩子', target: '生育', value: 6},
+            {source: '结婚', target: '单身', value: 6},
+            {source: '家庭', target: '生育', value: 6},
+            {source: '恐惧', target: '不幸', value: 6},
+            {source: '孩子', target: '人生', value: 5},
+            {source: '孩子', target: '选择', value: 5},
+            {source: '选择', target: '风险', value: 5},
+            {source: '人生', target: '观念', value: 5},
+            {source: '婚姻', target: '离婚', value: 5},
+            {source: '个人', target: '风险', value: 5},
+            {source: '结婚', target: '孩子', value: 55},
+            {source: '结婚', target: '生活', value: 31},
+            {source: '孩子', target: '工作', value: 23},
+            {source: '生活', target: '单身', value: 21},
+            {source: '结婚', target: '单身', value: 20},
+            {source: '孩子', target: '父母', value: 18},
+            {source: '孩子', target: '生活', value: 15},
+            {source: '结婚', target: '老师', value: 14},
+            {source: '生活', target: '选择', value: 14},
+            {source: '孩子', target: '家里', value: 13},
+            {source: '结婚', target: '选择', value: 13},
+            {source: '孩子', target: '年轻', value: 12},
+            {source: '孩子', target: '家庭', value: 12},
+            {source: '结婚', target: '家里', value: 11},
+            {source: '孩子', target: '老师', value: 11},
+            {source: '结婚', target: '幸福', value: 10},
+            {source: '孩子', target: '身材', value: 9},
+            {source: '工作', target: '父母', value: 9},
+            {source: '结婚', target: '工作', value: 8},
+            {source: '结婚', target: '婚姻', value: 8},
+            {source: '结婚', target: '样子', value: 8},
+            {source: '单身', target: '需要', value: 8},
+            {source: '结婚', target: '父母', value: 8},
+            {source: '年轻', target: '老师', value: 7},
+            {source: '孩子', target: '经济', value: 7},
+            {source: '孩子', target: '需要', value: 7},
+            {source: '孩子', target: '年龄', value: 7},
+            {source: '结婚', target: '年轻', value: 6},
+            {source: '结婚', target: '压力', value: 6},
+            {source: '结婚', target: '喜欢', value: 6},
+            {source: '生活', target: '年轻', value: 6},
+            {source: '孩子', target: '单身', value: 6},
+            {source: '单身', target: '老师', value: 6},
+            {source: '单身', target: '年轻', value: 6},
+            {source: '孩子', target: '羡慕', value: 6},
+            {source: '家庭', target: '经济', value: 5},
+            {source: '年轻', target: '年龄', value: 5},
+            {source: '单身', target: '年龄', value: 5},
+            {source: '生活', target: '社会', value: 5},
+            {source: '生活', target: '幸福', value: 5},
+            {source: '生活', target: '父母', value: 5},
+            {source: '生活', target: '样子', value: 5},
+            {source: '结婚', target: '羡慕', value: 4},
+            {source: '生活', target: '老师', value: 4},
+            {source: '生活', target: '羡慕', value: 4},
+            {source: '羡慕', target: '丁克', value: 4},
+            {source: '工作', target: '家庭', value: 4},
+            {source: '孩子', target: '样子', value: 4},
+            {source: '生活', target: '压力', value: 4},
+            {source: '生活', target: '家庭', value: 4},
+            {source: '孩子', target: '丁克', value: 4},
+            {source: '孩子', target: '社会', value: 4},
+            {source: '孩子', target: '喜欢', value: 4},
+            {source: '单身', target: '社会', value: 4},
+            {source: '样子', target: '喜欢', value: 4},
+            {source: '年轻', target: '压力', value: 4},
+            {source: '生活', target: '婚姻', value: 4},
+            {source: '生活', target: '需要', value: 4},
+            {source: '单身', target: '选择', value: 4},
+            {source: '单身', target: '喜欢', value: 4},
+            {source: '年轻', target: '工作', value: 4},
+            {source: '老师', target: '年龄', value: 3},
+            {source: '生活', target: '工作', value: 3},
+            {source: '工作', target: '压力', value: 3},
+            {source: '工作', target: '喜欢', value: 3},
+            {source: '工作', target: '经济', value: 3},
+            {source: '结婚', target: '经济', value: 3},
+            {source: '年轻', target: '身材', value: 3},
+            {source: '孩子', target: '压力', value: 3},
+            {source: '孩子', target: '选择', value: 3},
+            {source: '老师', target: '家里', value: 3},
+            {source: '单身', target: '父母', value: 3},
+            {source: '压力', target: '生育', value: 3},
+            {source: '结婚', target: '年龄', value: 3},
+            {source: '身材', target: '漂亮', value: 2},
+            {source: '父母', target: '需要', value: 2},
+            {source: '样子', target: '社会', value: 2},
+            {source: '孩子', target: '婚姻', value: 2},
+            {source: '孩子', target: '漂亮', value: 2},
+            {source: '生活', target: '年龄', value: 2},
+            {source: '家庭', target: '父母', value: 2},
+            {source: '单身', target: '生育', value: 2},
+            {source: '选择', target: '经济', value: 2},
+            {source: '羡慕', target: '父母', value: 2},
+            {source: '年龄', target: '样子', value: 2},
+            {source: '年龄', target: '生育', value: 2},
+            {source: '选择', target: '幸福', value: 2},
+            {source: '结婚', target: '社会', value: 2},
+            {source: '结婚', target: '丁克', value: 2},
+            {source: '结婚', target: '漂亮', value: 2},
+            {source: '年轻', target: '样子', value: 2},
+            {source: '工作', target: '年龄', value: 2},
+            {source: '工作', target: '家里', value: 2},
+            {source: '年龄', target: '压力', value: 2},
+            {source: '年轻', target: '需要', value: 2},
+            {source: '年轻', target: '生育', value: 2},
+            {source: '生活', target: '生育', value: 2},
+            {source: '生活', target: '经济', value: 2},
+            {source: '单身', target: '工作', value: 2},
+            {source: '老师', target: '工作', value: 2},
+            {source: '老师', target: '羡慕', value: 2},
+            {source: '老师', target: '家庭', value: 2},
+            {source: '老师', target: '样子', value: 2},
+            {source: '生活', target: '喜欢', value: 2},
+            {source: '老师', target: '身材', value: 2},
+            {source: '家庭', target: '社会', value: 2},
+            {source: '结婚', target: '家庭', value: 2},
+            {source: '家庭', target: '婚姻', value: 2},
+            {source: '丁克', target: '漂亮', value: 2},
+            {source: '喜欢', target: '社会', value: 2},
+            {source: '喜欢', target: '需要', value: 2},
+            {source: '父母', target: '样子', value: 2},
+            {source: '喜欢', target: '幸福', value: 1},
+            {source: '压力', target: '父母', value: 1},
+            {source: '压力', target: '家里', value: 1},
+            {source: '压力', target: '经济', value: 1},
+            {source: '父母', target: '喜欢', value: 1},
+            {source: '家庭', target: '家里', value: 1},
+            {source: '家庭', target: '身材', value: 1},
+            {source: '社会', target: '婚姻', value: 1},
+            {source: '家里', target: '经济', value: 1},
+            {source: '老师', target: '幸福', value: 1},
+            {source: '老师', target: '社会', value: 1},
+            {source: '生活', target: '家里', value: 1},
+            {source: '老师', target: '丁克', value: 1},
+            {source: '生活', target: '身材', value: 1},
+            {source: '老师', target: '婚姻', value: 1},
+            {source: '工作', target: '选择', value: 1},
+            {source: '工作', target: '丁克', value: 1},
+            {source: '工作', target: '需要', value: 1},
+            {source: '年龄', target: '羡慕', value: 1},
+            {source: '结婚', target: '生育', value: 1},
+            {source: '年轻', target: '喜欢', value: 1},
+            {source: '年轻', target: '幸福', value: 1},
+            {source: '年轻', target: '社会', value: 1},
+            {source: '年龄', target: '父母', value: 1},
+            {source: '年龄', target: '喜欢', value: 1},
+            {source: '年龄', target: '漂亮', value: 1},
+            {source: '选择', target: '家庭', value: 1},
+            {source: '选择', target: '父母', value: 1},
+            {source: '选择', target: '需要', value: 1},
+            {source: '选择', target: '婚姻', value: 1},
+            {source: '羡慕', target: '家庭', value: 1},
+            {source: '羡慕', target: '样子', value: 1},
+            {source: '羡慕', target: '家里', value: 1},
+            {source: '羡慕', target: '社会', value: 1},
+            {source: '社会', target: '身材', value: 1},
+            {source: '社会', target: '需要', value: 1},
+            {source: '单身', target: '羡慕', value: 1},
+            {source: '单身', target: '压力', value: 1},
+            {source: '单身', target: '家里', value: 1},
+            {source: '单身', target: '幸福', value: 1},
+            {source: '单身', target: '身材', value: 1},
+            {source: '羡慕', target: '婚姻', value: 1},
+            {source: '幸福', target: '婚姻', value: 1},
+            {source: '孩子', target: '生育', value: 1},
+            {source: '家庭', target: '压力', value: 1}
+        ];
+
+        // 存储原始节点数据，用于重置
+        var originalNodes = [];
+        var originalLinks = [];
+
+        // 提取所有唯一关键词
+        var keywordSet = new Set();
+        allCooccurrenceData.forEach(function(item) {
+            keywordSet.add(item.source);
+            keywordSet.add(item.target);
+        });
+
+        // 创建节点数组
+        var keywords = Array.from(keywordSet);
+        var nodes = keywords.map(function(keyword, index) {
+            // 计算该节点的总连接权重
+            var linkWeight = allCooccurrenceData.reduce(function(sum, item) {
+                return (item.source === keyword || item.target === keyword) ? sum + item.value : sum;
+            }, 0);
+            
+            // 节点大小基于连接权重
+            var nodeSize = Math.min(50, Math.max(15, Math.sqrt(linkWeight) * 3));
+            
+            // 为节点生成初始位置（环形布局，确保分散）
+            var angle = (index * 2 * Math.PI) / keywords.length;
+            var radius = 400 + Math.random() * 200;
+            var x = radius * Math.cos(angle) + (Math.random() - 0.5) * 100;
+            var y = radius * Math.sin(angle) + (Math.random() - 0.5) * 100;
+            
+            var node = {
+                id: keyword,
+                name: keyword,
+                symbolSize: nodeSize,
+                x: x,
+                y: y,
+                category: 0,
+                itemStyle: {
+                    color: getPinkColor(index)
+                },
+                label: {
+                    show: true,
+                    color: '#ff3366',
+                    fontSize: 14,
+                    fontWeight: 'bold'
+                },
+                linkWeight: linkWeight,
+                // 添加原始属性，用于重置
+                originalSymbolSize: nodeSize,
+                originalItemStyle: {
+                    color: getPinkColor(index),
+                    borderColor: '#fff',
+                    borderWidth: 2,
+                    shadowColor: 'rgba(0, 0, 0, 0.2)',
+                    shadowBlur: 8,
+                    shadowOffsetX: 0,
+                    shadowOffsetY: 0
+                },
+                originalLabel: {
+                    show: true,
+                    color: '#ff3366',
+                    fontSize: 14,
+                    fontWeight: 'bold'
+                }
+            };
+            
+            // 保存原始节点数据
+            originalNodes.push({...node});
+            
+            return node;
+        });
+
+        // 创建链接数组
+        var links = allCooccurrenceData.map(function(item) {
+            var sourceNode = nodes.find(function(node) { return node.id === item.source; });
+            var targetNode = nodes.find(function(node) { return node.id === item.target; });
+            
+            if (sourceNode && targetNode) {
+                var link = {
+                    source: item.source,
+                    target: item.target,
+                    value: item.value,
+                    lineStyle: {
+                        width: Math.min(8, Math.max(1, Math.sqrt(item.value) * 0.8)),
+                        color: {
+                            type: 'linear',
+                            x: 0,
+                            y: 0,
+                            x2: 1,
+                            y2: 0,
+                            colorStops: [{
+                                offset: 0,
+                                color: 'rgba(255, 182, 193, 0.7)'
+                            }, {
+                                offset: 1,
+                                color: 'rgba(255, 105, 180, 0.7)'
+                            }]
+                        },
+                        curveness: 0.2 + Math.random() * 0.3,
+                        opacity: 0.7
+                    },
+                    // 添加原始属性，用于重置
+                    originalLineStyle: {
+                        width: Math.min(8, Math.max(1, Math.sqrt(item.value) * 0.8)),
+                        color: {
+                            type: 'linear',
+                            x: 0,
+                            y: 0,
+                            x2: 1,
+                            y2: 0,
+                            colorStops: [{
+                                offset: 0,
+                                color: 'rgba(255, 182, 193, 0.7)'
+                            }, {
+                                offset: 1,
+                                color: 'rgba(255, 105, 180, 0.7)'
+                            }]
+                        },
+                        curveness: 0.2 + Math.random() * 0.3,
+                        opacity: 0.7
+                    }
+                };
+                
+                // 保存原始链接数据
+                originalLinks.push({...link});
+                
+                return link;
+            }
+            return null;
+        }).filter(function(link) { return link !== null; });
+
+        // 粉色系颜色生成函数
+        function getPinkColor(index) {
+            var pinkColors = [
+                '#FFB6C1', '#FFC0CB', '#FF69B4', '#FF1493', 
+                '#DB7093', '#C71585', '#FFB8D9', '#FF9EC9',
+                '#FF82AB', '#FF6EB4', '#EE7AE9', '#FF34B3'
+            ];
+            return pinkColors[index % pinkColors.length];
+        }
+
+        // 查找与节点相关的所有节点
+        function getRelatedNodes(nodeName) {
+            var relatedNodes = new Set();
+            relatedNodes.add(nodeName);
+            
+            // 查找所有直接相关的节点
+            links.forEach(function(link) {
+                if (link.source === nodeName) {
+                    relatedNodes.add(link.target);
+                } else if (link.target === nodeName) {
+                    relatedNodes.add(link.source);
+                }
+            });
+            
+            return Array.from(relatedNodes);
+        }
+
+        // 查找与节点相关的所有链接
+        function getRelatedLinks(nodeName) {
+            var relatedLinks = [];
+            
+            links.forEach(function(link) {
+                if (link.source === nodeName || link.target === nodeName) {
+                    relatedLinks.push(link);
+                }
+            });
+            
+            return relatedLinks;
+        }
+
+        // 初始化ECharts实例
+        var myChart = echarts.init(document.getElementById('main'));
+        
+        // 重置图表到初始状态
+        function resetChart() {
+            // 恢复节点原始样式
+            var resetNodes = nodes.map(function(node) {
+                return {
+                    ...node,
+                    symbolSize: node.originalSymbolSize,
+                    itemStyle: {...node.originalItemStyle},
+                    label: {...node.originalLabel}
+                };
+            });
+            
+            // 恢复链接原始样式
+            var resetLinks = links.map(function(link) {
+                return {
+                    ...link,
+                    lineStyle: {...link.originalLineStyle}
+                };
+            });
+            
+            // 更新图表
+            myChart.setOption({
+                series: [{
+                    data: resetNodes,
+                    links: resetLinks
+                }]
+            });
+            
+            // 更新标题
+            myChart.setOption({
+                title: {
+                    subtext: '共 ' + nodes.length + ' 个关键词，' + links.length + ' 条共现关系 (点击任意关键词高亮相关节点)'
+                }
+            });
+        }
+
+        // ECharts配置选项
+        var option = {
+            title: {
+                text: '关键词共现网络分析',
+                subtext: '共 ' + nodes.length + ' 个关键词，' + links.length + ' 条共现关系 (点击任意关键词高亮相关节点)',
+                textStyle: {
+                    color: '#ff3366',
+                    fontSize: 28,
+                    fontWeight: 'bold'
+                },
+                subtextStyle: {
+                    color: '#db7093',
+                    fontSize: 16
+                },
+                left: 'center',
+                top: 10
+            },
+            tooltip: {
+                trigger: 'item',
+                formatter: function(params) {
+                    if (params.dataType === 'node') {
+                        // 计算相关节点数量
+                        var relatedCount = getRelatedNodes(params.name).length - 1;
+                        return '<div style="padding: 5px;">' +
+                               '<strong style="color:#ff3366; font-size:16px;">' + params.name + '</strong><br/>' +
+                               '连接权重: ' + params.data.linkWeight + '<br/>' +
+                               '节点大小: ' + params.symbolSize.toFixed(1) + '<br/>' +
+                               '相关节点: ' + relatedCount + ' 个</div>';
+                    } else if (params.dataType === 'edge') {
+                        return '<div style="padding: 5px;">' +
+                               '<strong>' + params.data.source + ' ↔ ' + params.data.target + '</strong><br/>' +
+                               '共现次数: ' + params.data.value + '<br/>' +
+                               '连接强度: ' + params.data.lineStyle.width.toFixed(1) + '</div>';
+                    }
+                    return '';
+                },
+                backgroundColor: 'rgba(255, 182, 193, 0.95)',
+                borderColor: '#ff69b4',
+                borderWidth: 1,
+                textStyle: {
+                    color: '#8b0000',
+                    fontSize: 14
+                },
+                extraCssText: 'box-shadow: 0 0 10px rgba(255, 105, 180, 0.3); border-radius: 8px;'
+            },
+            legend: {
+                show: true,
+                data: ['关键词'],
+                textStyle: {
+                    color: '#ff3366'
+                },
+                top: 70,
+                left: 'center'
+            },
+            series: [{
+                name: '关键词共现网络',
+                type: 'graph',
+                layout: 'force',
+                force: {
+                    repulsion: 800,
+                    gravity: 0.05,
+                    edgeLength: [100, 300],
+                    layoutAnimation: true,
+                    friction: 0.8
+                },
+                roam: true,
+                draggable: true,
+                focusNodeAdjacency: true,
+                data: nodes,
+                links: links,
+                categories: [{name: '关键词', itemStyle: {color: '#FFB6C1'}}],
+                label: {
+                    show: true,
+                    position: 'right',
+                    formatter: '{b}',
+                    color: '#ff3366',
+                    fontSize: 14,
+                    fontWeight: 'bold'
+                },
+                labelLayout: {
+                    hideOverlap: true,
+                    moveOverlap: 'shiftX',
+                    draggable: true
+                },
+                scaleLimit: {
+                    min: 0.3,
+                    max: 3
+                },
+                lineStyle: {
+                    color: 'source',
+                    curveness: 0.3,
+                    opacity: 0.7
+                },
+                emphasis: {
+                    focus: 'adjacency',
+                    lineStyle: {
+                        width: 5,
+                        color: '#ff1493'
+                    },
+                    itemStyle: {
+                        borderColor: '#ff1493',
+                        borderWidth: 3,
+                        shadowColor: 'rgba(255, 20, 147, 0.5)',
+                        shadowBlur: 15,
+                        shadowOffsetX: 0,
+                        shadowOffsetY: 0
+                    },
+                    label: {
+                        show: true,
+                        fontSize: 16,
+                        fontWeight: 'bold',
+                        color: '#ff0066',
+                        backgroundColor: 'rgba(255, 255, 255, 0.8)',
+                        padding: [4, 8],
+                        borderRadius: 4
+                    }
+                },
+                itemStyle: {
+                    borderColor: '#fff',
+                    borderWidth: 2,
+                    shadowColor: 'rgba(0, 0, 0, 0.2)',
+                    shadowBlur: 8,
+                    shadowOffsetX: 0,
+                    shadowOffsetY: 0
+                },
+                edgeLabel: {
+                    show: false
+                }
+            }],
+            backgroundColor: '#fff9fb'
+        };
+
+        // 设置图表配置
+        myChart.setOption(option);
+
+        // 窗口大小变化时重绘
+        window.addEventListener('resize', function() {
+            myChart.resize();
+        });
+
+        // 添加点击事件 - 点击关键词高亮相关所有关键词
+        myChart.on('click', function(params) {
+            if (params.dataType === 'node') {
+                var clickedNodeName = params.name;
+                
+                // 获取与点击节点相关的所有节点
+                var relatedNodes = getRelatedNodes(clickedNodeName);
+                
+                // 创建新的节点数组，突出显示相关节点
+                var newNodes = nodes.map(function(node) {
+                    var newNode = {...node};
+                    
+                    if (relatedNodes.includes(node.id)) {
+                        // 高亮相关节点
+                        newNode.itemStyle = {
+                            color: '#ff1493',
+                            borderColor: '#8b0000',
+                            borderWidth: 3,
+                            shadowColor: 'rgba(255, 20, 147, 0.8)',
+                            shadowBlur: 20,
+                            shadowOffsetX: 0,
+                            shadowOffsetY: 0
+                        };
+                        newNode.label = {
+                            show: true,
+                            fontSize: 16,
+                            fontWeight: 'bold',
+                            color: '#8b0000',
+                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                            padding: [4, 8],
+                            borderRadius: 4
+                        };
+                        
+                        // 如果是点击的节点本身，特殊标记
+                        if (node.id === clickedNodeName) {
+                            newNode.itemStyle = {
+                                color: '#8b0000',
+                                borderColor: '#ff1493',
+                                borderWidth: 4,
+                                shadowColor: 'rgba(139, 0, 0, 0.8)',
+                                shadowBlur: 25,
+                                shadowOffsetX: 0,
+                                shadowOffsetY: 0
+                            };
+                            newNode.symbolSize = Math.min(70, node.originalSymbolSize * 1.5);
+                        }
+                    } else {
+                        // 淡化非相关节点
+                        newNode.itemStyle = {
+                            color: 'rgba(255, 182, 193, 0.2)',
+                            borderColor: 'rgba(255, 182, 193, 0.3)',
+                            borderWidth: 1
+                        };
+                        newNode.label = {
+                            show: false
+                        };
+                        newNode.symbolSize = Math.max(8, node.originalSymbolSize * 0.3);
+                    }
+                    
+                    return newNode;
+                });
+                
+                // 创建新的链接数组，突出显示相关链接
+                var newLinks = links.map(function(link) {
+                    var newLink = {...link};
+                    
+                    if (relatedNodes.includes(link.source) && relatedNodes.includes(link.target)) {
+                        // 高亮相关链接
+                        newLink.lineStyle = {
+                            width: Math.min(10, Math.max(3, Math.sqrt(link.value) * 1.5)),
+                            color: '#ff1493',
+                            opacity: 1,
+                            shadowColor: 'rgba(255, 20, 147, 0.5)',
+                            shadowBlur: 10,
+                            curveness: link.originalLineStyle.curveness
+                        };
+                        
+                        // 如果链接与点击的节点直接相关，更突出显示
+                        if (link.source === clickedNodeName || link.target === clickedNodeName) {
+                            newLink.lineStyle = {
+                                width: Math.min(15, Math.max(5, Math.sqrt(link.value) * 2)),
+                                color: '#8b0000',
+                                opacity: 1,
+                                shadowColor: 'rgba(139, 0, 0, 0.5)',
+                                shadowBlur: 15,
+                                curveness: link.originalLineStyle.curveness
+                            };
+                        }
+                    } else {
+                        // 淡化非相关链接
+                        newLink.lineStyle = {
+                            width: Math.max(0.5, link.originalLineStyle.width * 0.2),
+                            color: 'rgba(255, 182, 193, 0.1)',
+                            opacity: 0.1,
+                            curveness: link.originalLineStyle.curveness
+                        };
+                    }
+                    
+                    return newLink;
+                });
+                
+                // 更新图表，突出显示相关节点和链接
+                myChart.setOption({
+                    title: {
+                        subtext: '点击了 "' + clickedNodeName + '"，高亮显示 ' + (relatedNodes.length - 1) + ' 个相关关键词 (双击空白处重置)'
+                    },
+                    series: [{
+                        data: newNodes,
+                        links: newLinks
+                    }]
+                });
+            }
+        });
+
+        // 添加双击事件恢复原始图表
+        myChart.on('dblclick', function(params) {
+            if (params.dataType !== 'node' && params.dataType !== 'edge') {
+                resetChart();
+            }
+        });
+    </script>
+</body>
+</html>
